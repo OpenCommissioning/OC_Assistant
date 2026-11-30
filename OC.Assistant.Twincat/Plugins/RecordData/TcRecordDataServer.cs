@@ -3,7 +3,7 @@ using OC.Assistant.Sdk.Plugin;
 
 namespace OC.Assistant.Twincat.Plugins.RecordData;
 
-public class RecordDataServer : PluginBase
+public class TcRecordDataServer : PluginBase
 {
     [PluginParameter("ADS Port\nDefault 852")]
     private readonly ushort _port = 852;
