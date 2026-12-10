@@ -13,9 +13,6 @@ namespace OC.Assistant.ViewModels;
 /// </summary>
 public partial class VariablesViewerViewModel : ObservableObject, IDisposable
 {
-    private const string INPUTS = "Inputs";
-    private const string OUTPUTS = "Outputs";
-
     private readonly Plugin _plugin;
     private readonly DispatcherTimer _timer;
     private readonly Dictionary<(bool, string, TcType), string> _forcedValues = new();
@@ -35,19 +32,18 @@ public partial class VariablesViewerViewModel : ObservableObject, IDisposable
 
     public string Title => $"{_plugin.Name} - Variables";
 
-    [ObservableProperty]
-    public partial IReadOnlyList<VariableViewModel> Items { get; private set; } = [];
+    public VariableListViewModel Inputs { get; } = new("Inputs");
+
+    public VariableListViewModel Outputs { get; } = new("Outputs");
 
     [ObservableProperty]
-    public partial string Filter { get; set; } = "";
+    public partial bool HasVariables { get; private set; }
 
     [ObservableProperty]
     public partial bool IsRunning { get; private set; }
 
     [ObservableProperty]
     public partial int ForcedCount { get; private set; }
-
-    partial void OnFilterChanged(string value) => ApplyFilter();
 
     [RelayCommand]
     private void ReleaseAll()
@@ -120,13 +116,14 @@ public partial class VariablesViewerViewModel : ObservableObject, IDisposable
         }
 
         _variables = variables;
+        HasVariables = variables.Count > 0;
         UpdateForcedCount();
-        ApplyFilter();
+        Inputs.SetVariables(variables.Where(x => x.IsInput).ToList());
+        Outputs.SetVariables(variables.Where(x => !x.IsInput).ToList());
     }
 
     private void AddVariables(List<VariableViewModel> target, bool isInput, IReadOnlyList<IoVariable> layout)
     {
-        var prefix = isInput ? INPUTS : OUTPUTS;
         Func<IIoForceTable?> getForces = isInput
             ? () => _controller?.InputForces
             : () => _controller?.OutputForces;
@@ -136,7 +133,7 @@ public partial class VariablesViewerViewModel : ObservableObject, IDisposable
             if (variable.ArraySize == 0)
             {
                 target.Add(new VariableViewModel(
-                    isInput, $"{prefix}.{variable.Name}", variable.Type, variable.BitOffset,
+                    isInput, variable.Name, variable.Type, variable.BitOffset,
                     getForces, OnForceChanged));
                 continue;
             }
@@ -144,7 +141,7 @@ public partial class VariablesViewerViewModel : ObservableObject, IDisposable
             for (var i = 0; i < variable.ArraySize; i++)
             {
                 target.Add(new VariableViewModel(
-                    isInput, $"{prefix}.{variable.Name}[{i}]", variable.Type,
+                    isInput, $"{variable.Name}[{i}]", variable.Type,
                     variable.BitOffset + i * variable.Type.BitSize(),
                     getForces, OnForceChanged));
             }
@@ -159,14 +156,6 @@ public partial class VariablesViewerViewModel : ObservableObject, IDisposable
     }
 
     private void UpdateForcedCount() => ForcedCount = _variables.Count(x => x.IsForced);
-
-    private void ApplyFilter()
-    {
-        var filter = Filter.Trim();
-        Items = filter.Length == 0
-            ? _variables
-            : _variables.Where(x => x.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
-    }
 
     /// <summary>
     /// Stops refreshing and releases all forced values.
