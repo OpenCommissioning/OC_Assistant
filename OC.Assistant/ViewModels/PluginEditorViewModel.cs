@@ -33,7 +33,13 @@ public partial class PluginEditorViewModel : ObservableObject
     public partial bool IsVisible { get; set; }
     
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SynchronizeVisibility))]
     public partial bool ApplyDiscardVisibility { get; set; }
+
+    /// <summary>
+    /// The synchronize button is shown instead of apply/discard when there are no pending changes.
+    /// </summary>
+    public bool SynchronizeVisibility => !HideButtons && !ApplyDiscardVisibility;
 
     partial void OnPluginNameChanged(string? value)
     {
@@ -178,6 +184,17 @@ public partial class PluginEditorViewModel : ObservableObject
         }
     }
     
+    /// <summary>
+    /// Saves the plugin again with its current settings.
+    /// The plugin's OnSave method runs again and may read updated configurations from third party applications.
+    /// If this changes the I/O structure, the change is propagated like a regular save.
+    /// </summary>
+    [RelayCommand]
+    private async Task Synchronize()
+    {
+        await Apply();
+    }
+
     [RelayCommand]
     private void Discard()
     {
